@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>订单结算 · Simple Shop</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f6f7fb;
+      color: #1e293b;
+      margin: 0;
+      padding: 32px 16px;
+    }
+    .box {
+      max-width: 640px;
+      margin: 0 auto;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+    h1 { font-size: 1.4rem; margin: 0 0 8px; }
+    h2 { font-size: 1rem; margin: 20px 0 10px; }
+    .meta { color: #64748b; font-size: 0.88rem; margin-bottom: 16px; }
+    .item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px dashed #e5e7eb;
+      gap: 12px;
+    }
+    .variant { color: #4f46e5; font-size: 0.84rem; margin-top: 2px; }
+    .right { text-align: right; white-space: nowrap; }
+    .price { color: #ef4444; font-weight: 700; }
+    .qty { color: #64748b; font-size: 0.85rem; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 0.86rem; font-weight: 600; margin-bottom: 4px; }
+    .form-group input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      outline: none;
+    }
+    .form-group input:focus { border-color: #4f46e5; }
+    .err-msg { color: #ef4444; font-size: 0.84rem; min-height: 18px; margin-top: 4px; }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid #e5e7eb;
+      font-size: 1.1rem;
+    }
+    .total-row strong { color: #ef4444; font-size: 1.5rem; }
+    .actions { display: flex; gap: 12px; margin-top: 20px; }
+    button {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pay-btn { background: #4f46e5; color: #fff; }
+    .pay-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .back-btn { background: #eef2ff; color: #4f46e5; }
+    .empty { color: #64748b; text-align: center; padding: 28px 0; }
+
+    /* 支付方式卡片 */
+    .pay-methods { display: flex; gap: 10px; margin-bottom: 12px; }
+    .pay-option {
+      flex: 1;
+      padding: 10px 12px;
+      border: 2px solid #cbd5e1;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 0.9rem;
+    }
+    .pay-option.active { border-color: #4f46e5; background: rgba(79, 70, 229, 0.08); }
+    .pay-option small { display: block; color: #64748b; font-size: 0.76rem; margin-top: 2px; }
+
+    /* 暗黑模式同步 */
+    body.dark { background: #0f172a; color: #f8fafc; }
+    body.dark .box { background: #1e293b; border-color: #334155; }
+    body.dark .meta, body.dark .qty, body.dark .pay-option small { color: #94a3b8; }
+    body.dark .item, body.dark .total-row { border-color: #334155; }
+    body.dark .form-group input { background: #0f172a; color: #f8fafc; border-color: #334155; }
+    body.dark .pay-option { border-color: #334155; }
+    body.dark .pay-option.active { border-color: #6366f1; background: rgba(99, 102, 241, 0.16); }
+    body.dark .back-btn { background: #334155; color: #e2e8f0; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>🧾 订单结算页</h1>
+    <div class="meta" id="orderTime">正在读取订单信息...</div>
+    <div id="orderItems"></div>
+
+    <h2>📍 收货信息</h2>
+    <div class="form-group">
+      <label for="receiverName">收件人</label>
+      <input id="receiverName" type="text" placeholder="例如：张三" />
+    </div>
+    <div class="form-group">
+      <label for="receiverPhone">手机号</label>
+      <input id="receiverPhone" type="tel" placeholder="例如：13800138000" maxlength="11" />
+    </div>
+    <div class="form-group">
+      <label for="receiverAddress">收货地址</label>
+      <input id="receiverAddress" type="text" placeholder="例如：重庆市渝北区某街道某小区 1 栋" />
+    </div>
+
+    <h2>💳 支付方式</h2>
+    <div class="pay-methods" id="payMethods"></div>
+    <div class="err-msg" id="formErr"></div>
+
+    <div class="total-row">
+      <span>应付合计</span>
+      <strong id="orderTotal">¥0</strong>
+    </div>
+    <div class="actions">
+      <button class="back-btn" onclick="window.location.href='index.html'">返回商城</button>
+      <button class="pay-btn" id="confirmPayBtn">确认支付</button>
+    </div>
+  </div>
+
+  <script src="API.js"></script>
+  <script>
+    const ORDER_KEY = "simple-shop-last-order";
+    const money = (n) => "¥" + Number(n || 0).toFixed(2).replace(/\.00$/, "");
+
+    // 同步暗黑模式 & 自动预填已选重庆区县
+    if (localStorage.getItem("simple-shop-theme") === "dark") {
+      document.body.classList.add("dark");
+    }
+    const savedDistrict = localStorage.getItem("selected-weather-city");
+    if (savedDistrict) {
+      document.getElementById("receiverAddress").value = `重庆市${savedDistrict}`;
+    }
+
+    let order = null;
+    try {
+      order = JSON.parse(localStorage.getItem(ORDER_KEY));
+    } catch (e) {
+      order = null;
+    }
+
+    const itemsEl = document.getElementById("orderItems");
+    const totalEl = document.getElementById("orderTotal");
+    const timeEl = document.getElementById("orderTime");
+    const errEl = document.getElementById("formErr");
+
+    // 渲染微信 / 支付宝选项
+    let selectedPay = "wechat";
+    const payMethodsEl = document.getElementById("payMethods");
+    function renderPayMethods() {
+      payMethodsEl.innerHTML = ShopAPI.getPaymentMethods().map((m) => `
+        <div class="pay-option${m.id === selectedPay ? " active" : ""}" data-id="${m.id}">
+          <strong>${m.icon} ${m.name}</strong>
+          <small>${m.desc}</small>
+        </div>
+      `).join("");
+    }
+    renderPayMethods();
+    payMethodsEl.addEventListener("click", (e) => {
+      const card = e.target.closest(".pay-option");
+      if (!card) return;
+      selectedPay = card.dataset.id;
+      renderPayMethods();
+    });
+
+    if (!order || !Array.isArray(order.items) || order.items.length === 0) {
+      timeEl.textContent = "暂无待结算订单";
+      itemsEl.innerHTML = `<div class="empty">没有检测到订单商品，请先在商城加入购物车并点击去结算。</div>`;
+      totalEl.textContent = "¥0";
+    } else {
+      timeEl.textContent = `下单时间：${order.time || "刚刚"}`;
+      itemsEl.innerHTML = order.items.map((item) => `
+        <div class="item">
+          <div>
+            <div><strong>${item.name || "商品"}</strong></div>
+            ${item.variantName ? `<div class="variant">分类/规格：${item.variantName}</div>` : ""}
+          </div>
+          <div class="right">
+            <div class="price">${money(item.price)}</div>
+            <div class="qty">× ${item.qty || 1}</div>
+          </div>
+        </div>
+      `).join("");
+      totalEl.textContent = order.total || money(
+        order.items.reduce((sum, i) => sum + (Number(i.price) || 0) * (Number(i.qty) || 1), 0)
+      );
+    }
+
+    document.getElementById("confirmPayBtn").addEventListener("click", () => {
+      if (!order || !Array.isArray(order.items) || order.items.length === 0) {
+        errEl.textContent = "当前没有可支付的商品，请先返回商城加购。";
+        return;
+      }
+
+      const name = document.getElementById("receiverName").value.trim();
+      const phone = document.getElementById("receiverPhone").value.trim();
+      const address = document.getElementById("receiverAddress").value.trim();
+
+      if (!name) {
+        errEl.textContent = "请填写收件人姓名。";
+        return;
+      }
+      if (!/^1\d{10}$/.test(phone)) {
+        errEl.textContent = "请输入 11 位有效手机号（以 1 开头）。";
+        return;
+      }
+      if (!address) {
+        errEl.textContent = "请填写详细收货地址。";
+        return;
+      }
+
+      errEl.textContent = "";
+
+      const payBtn = document.getElementById("confirmPayBtn");
+      payBtn.disabled = true;
+      payBtn.textContent = "支付处理中...";
+
+      ShopAPI.payOrder({
+        method: selectedPay,
+        receiver: { name, phone, address },
+        total: totalEl.textContent,
+        items: order.items
+      }).then((record) => {
+        alert(`支付成功（${record.paymentMethod}）！\n订单号：${record.orderId}\n收件人：${name}（${phone}）\n地址：${address}`);
+        window.location.href = "index.html";
+      }).catch((err) => {
+        errEl.textContent = err.message || "支付失败，请重试";
+        payBtn.disabled = false;
+        payBtn.textContent = "确认支付";
+      });
+    });
+  </script>
+</body>
+</html>
